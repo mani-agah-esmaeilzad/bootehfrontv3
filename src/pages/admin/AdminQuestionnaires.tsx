@@ -1,112 +1,49 @@
 // src/pages/admin/AdminQuestionnaires.tsx
 
-import React from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
-import apiService from '@/services/apiService';
-
-import {
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
-} from '@/components/ui/table';
+import { adminService } from '@/services/apiService'; // ✅ اصلاح شد
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { PlusCircle, LoaderCircle, AlertTriangle, Edit } from 'lucide-react';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Card, CardContent } from '@/components/ui/card';
+import { LoaderCircle, AlertTriangle, ListChecks, PlusCircle } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 
-interface Questionnaire {
-    id: number;
-    name: string;
+export default function AdminQuestionnaires() {
+  const navigate = useNavigate();
+  const { data, isLoading, error } = useQuery({
+    queryKey: ['adminQuestionnaires'],
+    queryFn: adminService.getQuestionnaires, // ✅ اصلاح شد
+  });
+
+  if (isLoading) return <div className="flex justify-center items-center h-64"><LoaderCircle className="w-8 h-8 animate-spin" /></div>;
+  if (error) return <div className="text-red-500 p-4 bg-red-100 rounded-md flex items-center gap-2"><AlertTriangle /> {error.message}</div>;
+
+  return (
+    <div>
+      <div className="flex justify-between items-center mb-4">
+        <h1 className="text-2xl font-bold">مدیریت پرسشنامه‌ها</h1>
+        <Button onClick={() => navigate('/admin/questionnaires/new')}>
+          <PlusCircle className="w-4 h-4 ml-2" />
+          ایجاد پرسشنامه جدید
+        </Button>
+      </div>
+      <Card>
+        <CardContent className="p-4">
+          <ul className="space-y-3">
+            {data?.data?.map((q: any) => (
+              <li key={q.id} className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800 rounded-md">
+                <div className="flex items-center gap-3">
+                  <ListChecks className="w-5 h-5 text-primary" />
+                  <span className="font-medium">{q.name}</span>
+                </div>
+                <div className="space-x-2">
+                  <Button variant="outline" size="sm" onClick={() => navigate(`/admin/questionnaires/preview/${q.id}`)}>پیش‌نمایش</Button>
+                  <Button variant="secondary" size="sm" onClick={() => navigate(`/admin/questionnaires/edit/${q.id}`)}>ویرایش</Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </CardContent>
+      </Card>
+    </div>
+  );
 }
-
-const AdminQuestionnaires = () => {
-    const navigate = useNavigate();
-    
-    const { data: questionnairesResponse, isLoading, isError, error } = useQuery({
-        queryKey: ['adminQuestionnaires'],
-        queryFn: apiService.getAdminQuestionnaires,
-    });
-
-    const questionnaires: Questionnaire[] = questionnairesResponse?.data || [];
-
-    const renderContent = () => {
-        if (isLoading) {
-            return (
-                <div className="flex items-center justify-center p-10">
-                    <LoaderCircle className="w-8 h-8 animate-spin text-primary" />
-                    <p className="mr-2">در حال بارگذاری...</p>
-                </div>
-            );
-        }
-
-        if (isError) {
-            return (
-                <Alert variant="destructive" className="m-4">
-                    <AlertTriangle className="h-4 w-4" />
-                    <AlertTitle>خطا</AlertTitle>
-                    <AlertDescription>{error.message}</AlertDescription>
-                </Alert>
-            );
-        }
-
-        if (questionnaires.length === 0) {
-            return (
-                <div className="text-center p-10 text-muted-foreground">
-                    هیچ پرسشنامه‌ای یافت نشد. برای شروع یکی جدید ایجاد کنید.
-                </div>
-            );
-        }
-
-        return (
-            <Table>
-                <TableHeader>
-                    <TableRow>
-                        <TableHead>نام پرسشنامه</TableHead>
-                        <TableHead className="text-right w-[120px]">عملیات</TableHead>
-                    </TableRow>
-                </TableHeader>
-                <TableBody>
-                    {questionnaires.map((q) => (
-                        <TableRow key={q.id}>
-                            <TableCell className="font-semibold">{q.name}</TableCell>
-                            <TableCell className="text-right">
-                                <Button 
-                                    variant="outline" 
-                                    size="sm" 
-                                    onClick={() => navigate(`/admin/questionnaires/${q.id}/edit`)}
-                                >
-                                    <Edit className="ml-2 h-4 w-4" />
-                                    ویرایش
-                                </Button>
-                            </TableCell>
-                        </TableRow>
-                    ))}
-                </TableBody>
-            </Table>
-        );
-    };
-
-    return (
-        <div className="p-4 md:p-6">
-            <div className="flex justify-between items-center mb-6">
-                <h1 className="text-2xl font-semibold">مدیریت پرسشنامه‌ها</h1>
-                <Button onClick={() => navigate('/admin/questionnaires/new')}>
-                    <PlusCircle className="mr-2 h-4 w-4" />
-                    ایجاد پرسشنامه جدید
-                </Button>
-            </div>
-            <Card>
-                <CardHeader>
-                    <CardTitle>لیست پرسشنامه‌ها</CardTitle>
-                    <CardDescription>
-                        در اینجا می‌توانید پرسشنامه‌های موجود را مشاهده و ویرایش کنید.
-                    </CardDescription>
-                </CardHeader>
-                <CardContent className="p-0">
-                    {renderContent()}
-                </CardContent>
-            </Card>
-        </div>
-    );
-};
-
-export default AdminQuestionnaires;

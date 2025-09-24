@@ -1,24 +1,26 @@
-// فایل کامل: src/components/ui/chat-bubble.tsx
+// src/components/ui/chat-bubble.tsx
+
 import { cn } from "@/lib/utils";
-import { Avatar, AvatarFallback, AvatarImage } from "./avatar"; // AvatarImage ایمپورت شد
+import { Avatar, AvatarFallback, AvatarImage } from "./avatar";
 import { Bot, User } from "lucide-react";
 
 interface ChatBubbleProps {
   message: string;
-  isUser: boolean;
+  sender: 'user' | 'ai'; // It's better to use sender type than a boolean
   senderName?: string;
   timestamp?: Date;
   className?: string;
 }
 
-export const ChatBubble = ({ 
-  message, 
-  isUser, 
+// ✅ This is a NAMED export, not a default export.
+export const ChatBubble = ({
+  message,
+  sender,
   senderName,
   timestamp,
-  className 
+  className
 }: ChatBubbleProps) => {
-  // آدرس تصاویر آواتارها
+  const isUser = sender === 'user';
   const userAvatarUrl = "/user-character.png";
   const aiAvatarUrl = "/ai-character.png";
 
@@ -30,19 +32,17 @@ export const ChatBubble = ({
     )}>
       {/* Avatar */}
       <Avatar className="w-10 h-10 shrink-0">
-        {/* از کامپوننت AvatarImage برای نمایش تصویر استفاده می‌کنیم */}
-        <AvatarImage 
-          src={isUser ? userAvatarUrl : aiAvatarUrl} 
-          alt={isUser ? "User Avatar" : "AI Avatar"} 
+        <AvatarImage
+          src={isUser ? userAvatarUrl : aiAvatarUrl}
+          alt={isUser ? "User Avatar" : "AI Avatar"}
         />
-        {/* AvatarFallback به عنوان جایگزین در صورت لود نشدن تصویر نمایش داده می‌شود */}
         <AvatarFallback className={cn(
-          isUser ? "bg-hrbooteh-primary text-hrbooteh-primary-foreground" : "bg-hrbooteh-accent text-hrbooteh-accent-foreground"
+          isUser ? "bg-primary text-primary-foreground" : "bg-accent text-accent-foreground"
         )}>
           {isUser ? <User className="w-5 h-5" /> : <Bot className="w-5 h-5" />}
         </AvatarFallback>
       </Avatar>
-      
+
       {/* Message Container */}
       <div className={cn(
         "flex flex-col max-w-[80%]",
@@ -52,30 +52,30 @@ export const ChatBubble = ({
         {senderName && (
           <div className={cn(
             "text-xs font-medium mb-1 px-1",
-            isUser ? "text-hrbooteh-primary" : "text-hrbooteh-accent"
+            isUser ? "text-primary" : "text-accent"
           )}>
             {senderName}
           </div>
         )}
-        
+
         {/* Message Bubble */}
         <div className={cn(
-          "px-4 py-3 rounded-xl max-w-full break-words shadow-hrbooteh-sm",
-          isUser 
-            ? "bg-hrbooteh-chat-user text-hrbooteh-chat-user-foreground rounded-br-md" 
-            : "bg-hrbooteh-chat-ai text-hrbooteh-text-primary border border-hrbooteh-chat-ai-border rounded-bl-md"
+          "px-4 py-3 rounded-xl max-w-full break-words shadow-sm",
+          isUser
+            ? "bg-primary text-primary-foreground rounded-br-md"
+            : "bg-card text-card-foreground border rounded-bl-md"
         )}>
           <p className="text-sm leading-relaxed whitespace-pre-wrap">
             {message}
           </p>
         </div>
-        
+
         {/* Timestamp */}
         {timestamp && (
-          <div className="text-xs text-hrbooteh-text-muted mt-1 px-1">
-            {timestamp.toLocaleTimeString('fa-IR', { 
-              hour: '2-digit', 
-              minute: '2-digit' 
+          <div className="text-xs text-muted-foreground mt-1 px-1">
+            {timestamp.toLocaleTimeString('fa-IR', {
+              hour: '2-digit',
+              minute: '2-digit'
             })}
           </div>
         )}

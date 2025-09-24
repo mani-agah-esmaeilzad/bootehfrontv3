@@ -1,93 +1,69 @@
 // src/App.tsx
 
-import { BrowserRouter as Router, Routes, Route, Navigate, Outlet } from 'react-router-dom';
-import { useAssessment } from './contexts/assessment-context';
+import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import { AuthProvider } from './contexts/AuthContext';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { Toaster } from 'sonner';
 
-// User Pages
+// Import Pages
+import Index from './pages/Index';
 import Login from './pages/Login';
 import Register from './pages/Register';
 import Dashboard from './pages/Dashboard';
 import AssessmentChat from './pages/AssessmentChat';
-import Transition from './pages/Transition';
 import Results from './pages/Results';
 import SupplementaryQuestions from './pages/SupplementaryQuestions';
 import NotFound from './pages/NotFound';
-import Index from './pages/Index';
-import OrgPanel from './pages/OrgPanel';
 
-// Admin Pages
+// Import Admin Pages
 import AdminLogin from './pages/admin/AdminLogin';
+import AdminLayout from './pages/admin/AdminLayout';
 import AdminDashboard from './pages/admin/AdminDashboard';
-// ✅ تغییر اصلی اینجاست: مسیر ایمپورت اصلاح شد
-import AdminLayout from '@/pages/admin/AdminLayout'; 
 import AdminUsers from './pages/admin/AdminUsers';
 import AdminQuestionnaires from './pages/admin/AdminQuestionnaires';
-import NewQuestionnaire from './pages/admin/NewQuestionnaire';
-import EditQuestionnaire from './pages/admin/EditQuestionnaire';
 import AdminReports from './pages/admin/AdminReports';
-import AdminReportDetail from './pages/admin/AdminReportDetail';
-import AdminOrganizations from './pages/admin/AdminOrganizations';
-import AdminUserDetail from './pages/admin/AdminUserDetail';
-import AdminAssessmentPreview from './pages/admin/AdminAssessmentPreview';
+import NewQuestionnaire from './pages/admin/NewQuestionnaire'; // <-- ایمپورت کامپوننت جدید
+import EditQuestionnaire from './pages/admin/EditQuestionnaire'; // <-- ایمپورت کامپوننت ویرایش
 
-
-// کامپوننت برای محافظت از مسیرهای خصوصی کاربر
-const PrivateRoute = () => {
-    const { isAuthenticated, isAdmin } = useAssessment();
-    if (!isAuthenticated || isAdmin) {
-        return <Navigate to="/login" replace />;
-    }
-    return <Outlet />;
-};
-
-// کامپوننت برای محافظت از مسیرهای خصوصی ادمین
-const AdminRoute = () => {
-    const { isAuthenticated, isAdmin } = useAssessment();
-    if (!isAuthenticated || !isAdmin) {
-        return <Navigate to="/admin/login" replace />;
-    }
-    return <AdminLayout><Outlet /></AdminLayout>;
-};
+const queryClient = new QueryClient();
 
 function App() {
-    return (
+  return (
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider>
         <Router>
-            <Routes>
-                {/* Public Routes */}
-                <Route path="/" element={<Index />} />
-                <Route path="/login" element={<Login />} />
-                <Route path="/register" element={<Register />} />
-                <Route path="/admin/login" element={<AdminLogin />} />
-                <Route path="/org/:slug" element={<OrgPanel />} />
+          <Routes>
+            {/* User Routes */}
+            <Route path="/" element={<Index />} />
+            <Route path="/login" element={<Login />} />
+            <Route path="/register" element={<Register />} />
+            <Route path="/dashboard" element={<Dashboard />} />
+            <Route path="/assessment/:id" element={<AssessmentChat />} />
+            <Route path="/results/:id" element={<Results />} />
+            <Route path="/supplementary/:id" element={<SupplementaryQuestions />} />
 
-                {/* User Private Routes */}
-                <Route element={<PrivateRoute />}>
-                    <Route path="/dashboard" element={<Dashboard />} />
-                    <Route path="/assessment/start/:id" element={<Transition />} />
-                    <Route path="/assessment/chat/:id" element={<AssessmentChat />} />
-                    <Route path="/assessment/supplementary/:id" element={<SupplementaryQuestions />} />
-                    <Route path="/results/:id" element={<Results />} />
-                </Route>
-                
-                {/* Admin Private Routes */}
-                <Route element={<AdminRoute />}>
-                    <Route path="/admin/dashboard" element={<AdminDashboard />} />
-                    <Route path="/admin/users" element={<AdminUsers />} />
-                    <Route path="/admin/users/:id" element={<AdminUserDetail />} />
-                    <Route path="/admin/questionnaires" element={<AdminQuestionnaires />} />
-                    <Route path="/admin/questionnaires/new" element={<NewQuestionnaire />} />
-                    <Route path="/admin/questionnaires/:id/edit" element={<EditQuestionnaire />} />
-                    <Route path="/admin/questionnaires/:id/preview" element={<AdminAssessmentPreview />} />
-                    <Route path="/admin/reports" element={<AdminReports />} />
-                    <Route path="/admin/reports/:id" element={<AdminReportDetail />} />
-                    <Route path="/admin/organizations" element={<AdminOrganizations />} />
-                </Route>
+            {/* Admin Routes */}
+            <Route path="/admin/login" element={<AdminLogin />} />
+            <Route path="/admin" element={<AdminLayout />}>
+              <Route path="dashboard" element={<AdminDashboard />} />
+              <Route path="users" element={<AdminUsers />} />
+              <Route path="questionnaires" element={<AdminQuestionnaires />} />
+              
+              {/* ✅ مسیرهای جدید در اینجا اضافه شدند */}
+              <Route path="questionnaires/new" element={<NewQuestionnaire />} />
+              <Route path="questionnaires/edit/:id" element={<EditQuestionnaire />} />
 
-                {/* Not Found Route */}
-                <Route path="*" element={<NotFound />} />
-            </Routes>
+              <Route path="reports" element={<AdminReports />} />
+            </Route>
+
+            {/* Not Found Route */}
+            <Route path="*" element={<NotFound />} />
+          </Routes>
         </Router>
-    );
+        <Toaster richColors position="bottom-right" />
+      </AuthProvider>
+    </QueryClientProvider>
+  );
 }
 
 export default App;

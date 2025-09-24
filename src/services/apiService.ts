@@ -1,108 +1,71 @@
 // src/services/apiService.ts
 
-import { LoginInput, RegisterInput, ApiResponse, Questionnaire, Organization } from '@/types';
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || '/api';
-
-// --- توابع کمکی ---
-
-async function apiRequest<T>(endpoint: string, options: RequestInit = {}): Promise<ApiResponse<T>> {
-  const token = localStorage.getItem('authToken');
+async function apiRequest<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+  const token = localStorage.getItem('token') || localStorage.getItem('admin_token');
   const headers: HeadersInit = {
     'Content-Type': 'application/json',
     ...options.headers,
   };
-
   if (token) {
     headers['Authorization'] = `Bearer ${token}`;
   }
-
   try {
     const response = await fetch(`${API_BASE_URL}${endpoint}`, { ...options, headers });
     const data = await response.json();
     if (!response.ok) {
-      if (response.status === 401 && data.message?.includes('منقضی')) {
-         localStorage.removeItem('authToken');
-         localStorage.removeItem('user');
-         localStorage.removeItem('isAdmin');
-         window.location.href = '/login'; 
-      }
-      throw new Error(data.message || 'خطای سرور');
+      throw new Error(data.message || 'یک خطای ناشناخته در سرور رخ داد');
     }
     return data;
   } catch (error) {
-    console.error(`خطا در درخواست API به ${endpoint}:`, error);
+    console.error(`خطا در درخواست API به مسیر ${endpoint}:`, error);
+    if (error instanceof SyntaxError) {
+      throw new Error('پاسخ دریافت شده از سرور معتبر نیست. لطفاً آدرس API را بررسی کنید.');
+    }
     throw error;
   }
 }
 
-// --- آبجکت اصلی سرویس ---
-
-const apiService = {
-  // ... (تمام توابع قبلی بدون تغییر)
-
-  // --- خدمات احراز هویت (Authentication Services) ---
-  login: (credentials: LoginInput) => apiRequest('/auth/login', { method: 'POST', body: JSON.stringify(credentials) }),
-  adminLogin: (credentials: LoginInput) => apiRequest('/admin/login', { method: 'POST', body: JSON.stringify(credentials) }),
-  register: (userData: RegisterInput) => apiRequest('/auth/register', { method: 'POST', body: JSON.stringify(userData) }),
-  logout: () => apiRequest('/auth/logout', { method: 'POST' }),
-
-  // --- خدمات ارزیابی (Assessment Services) ---
-  getAssessmentStatus: () => apiRequest('/assessment/status'),
-  startAssessment: (questionnaireId: number) => apiRequest(`/assessment/start/${questionnaireId}`, { method: 'POST' }),
-  sendChatMessage: (assessmentId: number, message: string, sessionId: string) => apiRequest(`/assessment/chat/${assessmentId}`, { method: 'POST', body: JSON.stringify({ message, session_id: sessionId }) }),
-  getAssessmentResults: (assessmentId: number) => apiRequest(`/assessment/results/${assessmentId}`),
-  getSupplementaryQuestions: (assessmentId: number) => apiRequest(`/assessment/supplementary/${assessmentId}`),
-  finishAssessment: (assessmentId: number, supplementaryAnswers: object) => apiRequest(`/assessment/finish/${assessmentId}`, { method: 'POST', body: JSON.stringify({ supplementary_answers: supplementaryAnswers }) }),
-
-  // --- خدمات پنل ادمین (Admin Panel Services) ---
-  // Users
-  getAdminUsers: () => apiRequest('/admin/users'),
-  getAdminUserDetail: (userId: number) => apiRequest(`/admin/users/${userId}`),
-  updateUserStatus: (userId: number, isActive: boolean) => apiRequest(`/admin/users/${userId}/status`, { method: 'PUT', body: JSON.stringify({ is_active: isActive }) }),
-  bulkUploadUsers: async (file: File) => {
-    const token = localStorage.getItem('authToken');
-    const formData = new FormData();
-    formData.append('file', file);
-    const response = await fetch(`${API_BASE_URL}/admin/users/bulk-upload`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
-        body: formData,
-    });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.message || 'خطا در آپلود فایل');
-    return data;
-  },
-
-  // Questionnaires
-  getAdminQuestionnaires: () => apiRequest('/admin/questionnaires'),
-  getAdminQuestionnaireDetail: (id: number) => apiRequest(`/admin/questionnaires/${id}`),
-  createQuestionnaire: (data: Partial<Questionnaire>) => apiRequest('/admin/questionnaires', { method: 'POST', body: JSON.stringify(data) }),
-  updateQuestionnaire: (id: number, data: Partial<Questionnaire>) => apiRequest(`/admin/questionnaires/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
-  reorderQuestionnaires: (orderedIds: number[]) => apiRequest('/admin/questionnaires/reorder', { method: 'PUT', body: JSON.stringify({ orderedIds }) }),
-  
-  // ✅ تابع جدید برای پیش‌نمایش اضافه شد
-  startAssessmentPreview: (questionnaireId: number) => 
-    apiRequest(`/admin/assessment/preview/${questionnaireId}`, { method: 'POST' }),
-
-  // Organizations
-  getAdminOrganizations: () => apiRequest('/admin/organizations'),
-  getAdminOrganizationDetail: (id: number) => apiRequest(`/admin/organizations/${id}`),
-  createOrganization: (data: Partial<Organization>) => apiRequest('/admin/organizations', { method: 'POST', body: JSON.stringify(data) }),
-  updateOrganization: (id: number, data: Partial<Organization>) => apiRequest(`/admin/organizations/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
-  deleteOrganization: (id: number) => apiRequest(`/admin/organizations/${id}`, { method: 'DELETE' }),
-
-  // Reports
-  getAdminReports: () => apiRequest('/admin/reports'),
-  getAdminReportDetail: (assessmentId: number) => apiRequest(`/admin/reports/${assessmentId}`),
-  
-  // Export
-  exportUserResults: async (userId: number) => {
-    // ...
-  },
-  exportGroupResults: async (userIds: number[]) => {
-    // ...
-  },
+// =================================================================
+// سرویس‌های مربوط به کاربران (User)
+// =================================================================
+export const authService = {
+  login: (credentials: object) => apiRequest<any>('/auth/login', { method: 'POST', body: JSON.stringify(credentials) }),
+  register: (userData: object) => apiRequest<any>('/auth/register', { method: 'POST', body: JSON.stringify(userData) }),
+  logout: () => apiRequest<any>('/auth/logout', { method: 'POST' })
 };
 
-export default apiService;
+// =================================================================
+// سرویس‌های مربوط به ارزیابی (Assessment)
+// =================================================================
+export const assessmentService = {
+    getStatus: () => apiRequest<any>('/assessment/status'),
+    start: (questionnaireId: number) => apiRequest<any>(`/assessment/start/${questionnaireId}`, { method: 'POST' }),
+    sendMessage: (assessmentId: number, sessionId: string, message: string) => apiRequest<any>(`/assessment/chat/${assessmentId}`, { method: 'POST', body: JSON.stringify({ session_id: sessionId, message }) }),
+    getSupplementaryQuestions: (assessmentId: number) => apiRequest<any>(`/assessment/supplementary/${assessmentId}`),
+    finish: (assessmentId: number, supplementaryAnswers: object) => apiRequest<any>(`/assessment/finish/${assessmentId}`, { method: 'POST', body: JSON.stringify({ supplementary_answers: supplementaryAnswers }) }),
+    getResults: (assessmentId: number) => apiRequest<any>(`/assessment/results/${assessmentId}`),
+};
+
+// =================================================================
+// سرویس‌های مربوط به پنل مدیریت (Admin)
+// =================================================================
+export const adminService = {
+  login: (credentials: { username: string; password: string }) => apiRequest<{ success: boolean; data: { token: string } }>('/admin/login', { method: 'POST', body: JSON.stringify(credentials) }),
+  
+  // Users
+  getUsers: () => apiRequest<any>('/admin/users'),
+  getUserById: (id: number) => apiRequest<any>(`/admin/users/${id}`),
+  updateUserStatus: (id: number, isActive: boolean) => apiRequest<any>(`/admin/users/${id}/status`, { method: 'PUT', body: JSON.stringify({ is_active: isActive }) }),
+
+  // Questionnaires
+  getQuestionnaires: () => apiRequest<any>('/admin/questionnaires'),
+  getQuestionnaireById: (id: number) => apiRequest<any>(`/admin/questionnaires/${id}`), // <-- تابع جدید
+  createQuestionnaire: (data: object) => apiRequest<any>('/admin/questionnaires', { method: 'POST', body: JSON.stringify(data) }), // <-- تابع جدید
+  updateQuestionnaire: (id: number, data: object) => apiRequest<any>(`/admin/questionnaires/${id}`, { method: 'PUT', body: JSON.stringify(data) }), // <-- تابع جدید
+
+  // Reports
+  getReports: () => apiRequest<any>('/admin/reports'),
+  getReportById: (id: number) => apiRequest<any>(`/admin/reports/${id}`),
+};

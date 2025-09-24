@@ -1,148 +1,98 @@
 // src/contexts/assessment-context.tsx
 
-import React, { createContext, useContext, useState, ReactNode, useEffect, useCallback } from 'react';
-import apiService from "@/services/apiService";
+import React, { createContext, useContext, useState, ReactNode, useCallback } from 'react';
+// ✅ اصلاح شد: ایمپورت به صورت نام‌گذاری شده
+import { assessmentService } from "@/services/apiService";
 
 export interface Competency {
-    factor: string;
-    score: number;
-    justification?: string;
+  factor: string;
+  score: number;
+  justification: string;
 }
 
-export interface Assessment {
-  id: number;
-  questionnaire_id?: number;
-  stringId: string;
-  title: string;
-  description: string;
-  path: string;
-  status: 'completed' | 'current' | 'locked';
-  score?: number;
-  max_score?: number;
-  competencies?: Competency[];
+export interface AssessmentResult {
+  total_score: number;
+  interpretation: string;
+  details: Competency[];
 }
 
-export interface User {
-  id: number;
-  username: string;
-  email: string;
-  firstName: string;
-  lastName: string;
-}
-
-interface AssessmentContextType {
-  user: User | null;
-  token: string | null;
-  assessments: Assessment[]; // ✅ بازگشت به آرایه ساده
+interface AssessmentState {
+  assessments: any[];
+  currentAssessment: any | null;
   isLoading: boolean;
-  error: string | null;
-  login: (token: string, user: User) => void;
-  adminLogin: (token: string) => void;
-  logout: () => void;
+  error: Error | null;
   fetchAssessments: () => Promise<void>;
-  isAuthenticated: boolean;
-  isAdmin: boolean;
+  startAssessment: (id: number) => Promise<any>;
+  getResults: (id: number) => Promise<AssessmentResult | null>;
 }
 
-const AssessmentContext = createContext<AssessmentContextType | undefined>(undefined);
+const AssessmentContext = createContext<AssessmentState | undefined>(undefined);
 
 export const AssessmentProvider = ({ children }: { children: ReactNode }) => {
-  const [user, setUser] = useState<User | null>(null);
-  const [token, setToken] = useState<string | null>(() => localStorage.getItem('authToken'));
-  const [assessments, setAssessments] = useState<Assessment[]>([]); // ✅ بازگشت به آرایه ساده
-  const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
-  const [isAdmin, setIsAdmin] = useState<boolean>(() => JSON.parse(localStorage.getItem('isAdmin') || 'false'));
-
-  const logout = useCallback(() => {
-    setUser(null);
-    setToken(null);
-    setIsAdmin(false);
-    localStorage.removeItem('authToken');
-    localStorage.removeItem('user');
-    localStorage.removeItem('isAdmin');
-    window.location.href = '/login';
-  }, []);
+  const [assessments, setAssessments] = useState<any[]>([]);
+  const [currentAssessment, setCurrentAssessment] = useState<any | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<Error | null>(null);
 
   const fetchAssessments = useCallback(async () => {
-    if (!token || isAdmin) {
-        setAssessments([]);
-        setIsLoading(false);
-        return;
-    };
     setIsLoading(true);
     setError(null);
     try {
-      const response = await apiService.getAssessmentStatus();
-      if (response.success && Array.isArray(response.data)) {
+      // ✅ اصلاح شد: استفاده از assessmentService
+      const response = await assessmentService.getStatus();
+      if (response.success) {
         setAssessments(response.data);
       } else {
-        // اگر پاسخ فرمت مورد انتظار را نداشت، آرایه خالی تنظیم می‌کنیم
-        setAssessments([]);
+        throw new Error(response.message || 'Failed to fetch assessments');
       }
-    } catch (err: any) {
-      if (err.message.includes('توکن')) {
-          logout();
-      }
-      setError(err.message || 'Failed to fetch assessments');
+    } catch (err) {
+      setError(err as Error);
     } finally {
       setIsLoading(false);
     }
-  }, [token, isAdmin, logout]);
-
-  useEffect(() => {
-    const storedToken = localStorage.getItem('authToken');
-    const storedUser = localStorage.getItem('user');
-    const storedIsAdmin = localStorage.getItem('isAdmin');
-
-    if (storedToken) {
-        setToken(storedToken);
-        if(storedUser) setUser(JSON.parse(storedUser));
-        if(storedIsAdmin) setIsAdmin(JSON.parse(storedIsAdmin));
-    }
-    setIsLoading(false);
   }, []);
 
-  useEffect(() => {
-    if (token && !isAdmin) {
-        fetchAssessments();
+  const startAssessment = useCallback(async (id: number) => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      // ✅ اصلاح شد: استفاده از assessmentService
+      const response = await assessmentService.start(id);
+      if (response.success) {
+        setCurrentAssessment(response.data);
+        return response.data;
+      } else {
+        throw new Error(response.message || 'Failed to start assessment');
+      }
+    } catch (err) {
+      setError(err as Error);
+      throw err;
+    } finally {
+      setIsLoading(false);
     }
-  }, [token, isAdmin, fetchAssessments]);
+  }, []);
 
-  const login = (newToken: string, newUser: User) => {
-    localStorage.setItem('authToken', newToken);
-    localStorage.setItem('user', JSON.stringify(newUser));
-    localStorage.setItem('isAdmin', 'false');
-    setToken(newToken);
-    setUser(newUser);
-    setIsAdmin(false);
-  };
-  
-  const adminLogin = (newToken: string) => {
-      localStorage.setItem('authToken', newToken);
-      localStorage.setItem('isAdmin', 'true');
-      localStorage.removeItem('user');
-      setToken(newToken);
-      setUser(null);
-      setIsAdmin(true);
-  };
-
-  const value = {
-    user,
-    token,
-    assessments,
-    isLoading,
-    error,
-    login,
-    adminLogin,
-    logout,
-    fetchAssessments,
-    isAuthenticated: !!token,
-    isAdmin,
-  };
+  const getResults = useCallback(async (id: number) => {
+    setIsLoading(true);
+    setError(null);
+    try {
+        // ✅ اصلاح شد: استفاده از assessmentService
+        const response = await assessmentService.getResults(id);
+        if (response.success) {
+            return response.data.assessment as AssessmentResult;
+        } else {
+            throw new Error(response.message || 'Failed to fetch results');
+        }
+    } catch (err) {
+        setError(err as Error);
+        return null;
+    } finally {
+        setIsLoading(false);
+    }
+  }, []);
 
   return (
-    <AssessmentContext.Provider value={value}>
+    <AssessmentContext.Provider value={{ assessments, currentAssessment, isLoading, error, fetchAssessments, startAssessment, getResults }}>
       {children}
     </AssessmentContext.Provider>
   );

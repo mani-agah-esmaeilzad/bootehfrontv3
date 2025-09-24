@@ -1,121 +1,115 @@
 // src/pages/admin/EditQuestionnaire.tsx
 
-import React, { useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import apiService from '@/services/apiService';
+import { adminService } from '@/services/apiService'; // ✅ اصلاح شد
 import { toast } from 'sonner';
-
+import { useNavigate, useParams } from 'react-router-dom';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Switch } from '@/components/ui/switch';
-import { Skeleton } from '@/components/ui/skeleton';
 import { LoaderCircle, AlertTriangle } from 'lucide-react';
-import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
 
-// Schema به حالت اولیه بازگشت (بدون category)
+// Schema for form validation
 const questionnaireSchema = z.object({
   name: z.string().min(3, "نام پرسشنامه حداقل باید ۳ کاراکتر باشد"),
-  description: z.string().optional().nullable(),
-  initial_prompt: z.string().min(20, "پرامپت اولیه باید حداقل ۲۰ کاراکتر باشد"),
-  persona_prompt: z.string().min(20, "پرامپت شخصیت باید حداقل ۲۰ کاراکتر باشد"),
-  analysis_prompt: z.string().min(20, "پرامپت تحلیل باید حداقل ۲۰ کاراکتر باشد"),
+  description: z.string().optional(),
+  initial_prompt: z.string().min(20, "پرامپت اولیه حداقل باید ۲۰ کاراکتر باشد"),
+  persona_prompt: z.string().min(20, "پرامپت شخصیت حداقل باید ۲۰ کاراکتر باشد"),
+  analysis_prompt: z.string().min(20, "پرامپت تحلیل حداقل باید ۲۰ کاراکتر باشد"),
   has_timer: z.boolean().default(false),
-  timer_duration: z.coerce.number().optional().nullable(),
+  timer_duration: z.coerce.number().optional(),
 });
 
 type QuestionnaireFormValues = z.infer<typeof questionnaireSchema>;
 
-const EditQuestionnaire = () => {
-    const { id } = useParams<{ id: string }>();
-    const questionnaireId = Number(id);
-    const navigate = useNavigate();
-    const queryClient = useQueryClient();
+export default function EditQuestionnaire() {
+  const navigate = useNavigate();
+  const { id } = useParams<{ id: string }>();
+  const questionnaireId = parseInt(id || '0');
+  const queryClient = useQueryClient();
 
-    const { data: questionnaireData, isLoading, isError, error } = useQuery({
-        queryKey: ['adminQuestionnaireDetail', questionnaireId],
-        queryFn: () => apiService.getAdminQuestionnaireDetail(questionnaireId),
-        enabled: !!questionnaireId,
-    });
+  const { data: questionnaireData, isLoading, error } = useQuery({
+    queryKey: ['questionnaire', questionnaireId],
+    queryFn: () => adminService.getQuestionnaireById(questionnaireId), // ✅ اصلاح شد
+    enabled: !!questionnaireId,
+  });
+  
+  const form = useForm<QuestionnaireFormValues>({
+    resolver: zodResolver(questionnaireSchema),
+  });
 
-    const form = useForm<QuestionnaireFormValues>({
-        resolver: zodResolver(questionnaireSchema),
-    });
-
-    useEffect(() => {
-        if (questionnaireData?.data) {
-            form.reset(questionnaireData.data);
-        }
-    }, [questionnaireData, form]);
-    
-    const mutation = useMutation({
-        mutationFn: (values: QuestionnaireFormValues) => 
-            apiService.updateQuestionnaire(questionnaireId, values),
-        onSuccess: () => {
-            toast.success("پرسشنامه با موفقیت به‌روزرسانی شد.");
-            queryClient.invalidateQueries({ queryKey: ['adminQuestionnaires'] });
-            navigate('/admin/questionnaires');
-        },
-        onError: (err: any) => {
-            toast.error(`خطا در به‌روزرسانی: ${err.message}`);
-        }
-    });
-
-    const onSubmit = (values: QuestionnaireFormValues) => {
-        mutation.mutate(values);
-    };
-
-    if (isLoading) {
-        return (
-            <div className="space-y-4 p-6 animate-pulse">
-                <Skeleton className="h-8 w-1/3 rounded-lg" />
-                <Skeleton className="h-6 w-2/3 rounded-lg" />
-            </div>
-        );
+  useEffect(() => {
+    if (questionnaireData?.data) {
+      form.reset(questionnaireData.data);
     }
+  }, [questionnaireData, form]);
 
-    if (isError) {
-         return (
-            <div className="p-6">
-                <Alert variant="destructive">
-                    <AlertTriangle className="h-4 w-4" />
-                    <AlertTitle>خطا در بارگذاری اطلاعات</AlertTitle>
-                    <AlertDescription>{error.message}</AlertDescription>
-                </Alert>
-            </div>
-        );
+  const mutation = useMutation({
+    mutationFn: (data: QuestionnaireFormValues) => 
+      adminService.updateQuestionnaire(questionnaireId, data), // ✅ اصلاح شد
+    onSuccess: () => {
+      toast.success("پرسشنامه با موفقیت به‌روزرسانی شد.");
+      queryClient.invalidateQueries({ queryKey: ['questionnaires'] });
+      navigate('/admin/questionnaires');
+    },
+    onError: (err) => {
+      toast.error((err as Error).message || "خطا در به‌روزرسانی");
     }
+  });
 
-    return (
-        <Card>
-            <CardHeader>
-                <CardTitle>ویرایش پرسشنامه</CardTitle>
-                <CardDescription>جزئیات پرسشنامه «{questionnaireData?.data?.name}» را تغییر دهید.</CardDescription>
-            </CardHeader>
-            <CardContent>
-                {questionnaireData?.data && (
-                    <Form {...form}>
-                        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-                            {/* ... فیلدها بدون category ... */}
-                            <div className="flex justify-end gap-2">
-                                <Button type="button" variant="outline" onClick={() => navigate('/admin/questionnaires')}> انصراف </Button>
-                                <Button type="submit" disabled={mutation.isPending}>
-                                    {mutation.isPending && <LoaderCircle className="ml-2 h-4 w-4 animate-spin" />}
-                                    ذخیره تغییرات
-                                </Button>
-                            </div>
-                        </form>
-                    </Form>
-                )}
-            </CardContent>
-        </Card>
-    );
-};
+  const onSubmit = (data: QuestionnaireFormValues) => {
+    mutation.mutate(data);
+  };
 
-export default EditQuestionnaire;
+  if (isLoading) return <div className="flex justify-center p-8"><LoaderCircle className="animate-spin" /></div>;
+  if (error) return <div className="text-red-500 p-4 bg-red-100 rounded-md"><AlertTriangle className="inline-block ml-2"/>{error.message}</div>;
+
+  const watchHasTimer = form.watch('has_timer');
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>ویرایش پرسشنامه: {questionnaireData?.data?.name}</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+            <FormField control={form.control} name="name" render={({ field }) => ( <FormItem> <FormLabel>نام پرسشنامه</FormLabel> <FormControl> <Input {...field} /> </FormControl> <FormMessage /> </FormItem> )}/>
+            <FormField control={form.control} name="description" render={({ field }) => ( <FormItem> <FormLabel>توضیحات</FormLabel> <FormControl> <Textarea {...field} /> </FormControl> <FormMessage /> </FormItem> )}/>
+            <FormField control={form.control} name="initial_prompt" render={({ field }) => ( <FormItem> <FormLabel>پرامپت اولیه</FormLabel> <FormControl> <Textarea rows={4} {...field} /> </FormControl> <FormMessage /> </FormItem> )}/>
+            <FormField control={form.control} name="persona_prompt" render={({ field }) => ( <FormItem> <FormLabel>پرامپت شخصیت</FormLabel> <FormControl> <Textarea rows={6} {...field} /> </FormControl> <FormMessage /> </FormItem> )}/>
+            <FormField control={form.control} name="analysis_prompt" render={({ field }) => ( <FormItem> <FormLabel>پرامپت تحلیل</FormLabel> <FormControl> <Textarea rows={6} {...field} /> </FormControl> <FormMessage /> </FormItem> )}/>
+            
+            <FormField
+              control={form.control}
+              name="has_timer"
+              render={({ field }) => (
+                <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm">
+                  <FormLabel>تایمر فعال باشد؟</FormLabel>
+                  <FormControl>
+                    <Switch checked={field.value} onCheckedChange={field.onChange} />
+                  </FormControl>
+                </FormItem>
+              )}
+            />
+            
+            {watchHasTimer && (
+              <FormField control={form.control} name="timer_duration" render={({ field }) => ( <FormItem> <FormLabel>مدت زمان تایمر (دقیقه)</FormLabel> <FormControl> <Input type="number" {...field} /> </FormControl> <FormMessage /> </FormItem> )}/>
+            )}
+            
+            <Button type="submit" disabled={mutation.isPending}>
+              {mutation.isPending ? <LoaderCircle className="animate-spin" /> : "ذخیره تغییرات"}
+            </Button>
+          </form>
+        </Form>
+      </CardContent>
+    </Card>
+  );
+}

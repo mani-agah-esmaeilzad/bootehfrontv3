@@ -1,126 +1,86 @@
 // src/pages/Login.tsx
 
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import * as z from 'zod';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { useAssessment } from '@/contexts/assessment-context';
-import { Eye, EyeOff, LoaderCircle } from 'lucide-react';
+import { Link, useNavigate } from "react-router-dom";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { useMutation } from "@tanstack/react-query";
 import { toast } from 'sonner';
-// ✅ تغییر اصلی اینجاست:
-import apiService from '@/services/apiService';
+import { authService } from '@/services/apiService';
+import { useAuth } from "@/contexts/AuthContext";
 
 const loginSchema = z.object({
-  username: z.string().min(3, { message: 'نام کاربری باید حداقل ۳ کاراکتر باشد' }),
-  password: z.string().min(6, { message: 'رمز عبور باید حداقل ۶ کاراکتر باشد' }),
+  username: z.string().min(3, "نام کاربری باید حداقل 3 کاراکتر باشد"),
+  password: z.string().min(6, "رمز عبور باید حداقل 6 کاراکتر باشد"),
 });
 
-const Login = () => {
-  const navigate = useNavigate();
-  const { login: authLogin } = useAssessment();
-  const [showPassword, setShowPassword] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
+type LoginInput = z.infer<typeof loginSchema>;
 
-  const form = useForm<z.infer<typeof loginSchema>>({
+export default function Login() {
+  const navigate = useNavigate();
+  const { setToken, setUser } = useAuth();
+
+  const { register, handleSubmit, formState: { errors } } = useForm<LoginInput>({
     resolver: zodResolver(loginSchema),
-    defaultValues: {
-      username: '',
-      password: '',
+  });
+
+  const mutation = useMutation({
+    mutationFn: authService.login,
+    onSuccess: (data) => {
+        if(data.success) {
+            toast.success("ورود با موفقیت انجام شد!");
+            // ✅ این توابع به صورت خودکار توکن ادمین را پاک می‌کنند
+            setToken(data.data.token);
+            setUser(data.data.user);
+            navigate('/dashboard');
+        }
+    },
+    onError: (error) => {
+      toast.error((error as Error).message || "نام کاربری یا رمز عبور اشتباه است.");
     },
   });
 
-  const onSubmit = async (values: z.infer<typeof loginSchema>) => {
-    setIsLoading(true);
-    try {
-      // ✅ و تغییر در نحوه فراخوانی تابع
-      const response = await apiService.login(values);
-      if (response.success && response.data) {
-        authLogin(response.data.token, response.data.user);
-        toast.success('ورود با موفقیت انجام شد!');
-        navigate('/dashboard');
-      } else {
-        throw new Error(response.message || 'نام کاربری یا رمز عبور اشتباه است');
-      }
-    } catch (error: any) {
-      toast.error(error.message || 'خطا در ورود به سیستم. لطفاً دوباره تلاش کنید.');
-    } finally {
-      setIsLoading(false);
-    }
+  const onSubmit = (data: LoginInput) => {
+    mutation.mutate(data);
   };
 
   return (
-    <div className="flex items-center justify-center min-h-screen bg-gradient-to-br from-background to-executive-charcoal-light/20 p-4">
-      <Card className="mx-auto max-w-sm w-full animate-scale-in">
+    <div className="flex items-center justify-center min-h-screen">
+      <Card className="mx-auto max-w-sm">
         <CardHeader>
-          <CardTitle className="text-2xl">ورود به حساب کاربری</CardTitle>
+          <CardTitle className="text-2xl">ورود</CardTitle>
           <CardDescription>
-            برای دسترسی به ارزیابی‌ها، لطفاً وارد شوید.
+            برای ورود به حساب کاربری خود ایمیل و رمز عبور را وارد کنید
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="grid gap-4">
-              <FormField
-                control={form.control}
-                name="username"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>نام کاربری یا ایمیل</FormLabel>
-                    <FormControl>
-                      <Input placeholder="username" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="password"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>رمز عبور</FormLabel>
-                    <FormControl>
-                        <div className="relative">
-                            <Input
-                                type={showPassword ? "text" : "password"}
-                                placeholder="••••••••"
-                                {...field}
-                            />
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                className="absolute left-1 top-1/2 -translate-y-1/2 h-8 w-8"
-                                onClick={() => setShowPassword((prev) => !prev)}
-                            >
-                                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                            </Button>
-                        </div>
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <Button type="submit" className="w-full" disabled={isLoading}>
-                {isLoading ? <LoaderCircle className="animate-spin" /> : 'ورود'}
-              </Button>
-            </form>
-          </Form>
+          <form onSubmit={handleSubmit(onSubmit)} className="grid gap-4">
+            <div className="grid gap-2">
+              <Label htmlFor="username">نام کاربری یا ایمیل</Label>
+              <Input id="username" type="text" placeholder="نام کاربری یا ایمیل" {...register("username")} required />
+              {errors.username && <p className="text-red-500 text-sm">{errors.username.message}</p>}
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="password">رمز عبور</Label>
+              <Input id="password" type="password" {...register("password")} required />
+              {errors.password && <p className="text-red-500 text-sm">{errors.password.message}</p>}
+            </div>
+            <Button type="submit" className="w-full" disabled={mutation.isPending}>
+              {mutation.isPending ? "در حال ورود..." : "ورود"}
+            </Button>
+          </form>
           <div className="mt-4 text-center text-sm">
-            حساب کاربری ندارید؟{' '}
+            حساب کاربری ندارید؟{" "}
             <Link to="/register" className="underline">
-              ثبت‌نام کنید
+              ثبت نام
             </Link>
           </div>
         </CardContent>
       </Card>
     </div>
   );
-};
-
-export default Login;
+}
